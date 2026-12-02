@@ -28,92 +28,74 @@ jobs:
     needs: create_metadata
     runs-on: ${{ fromJSON(github.event.client_payload.user_config.default_runs_on) }}
     steps:
-      - name: Install git-lfs
-        run: |
-          apt-get update
-          apt-get install -y git-lfs
-          git lfs install
-      - name: Download SCA scan artifact
-        uses: actions/download-artifact@v7
-        with:
-          github-token: ${{ github.event.client_payload.token }}
-          run-id: ${{ github.event.client_payload.workflow_run_id }}
-          artifact-ids: ${{ github.event.client_payload.artifact_id }}
-          path: ./veracode_artifact_directory
+    - name: Download SCA scan artifact
+      uses: actions/download-artifact@v7
+      with:
+        github-token: ${{ github.event.client_payload.token }}
+        run-id: ${{ github.event.client_payload.workflow_run_id }}
+        artifact-ids: ${{ github.event.client_payload.artifact_id }}
+        path: ./veracode_artifact_directory
 
-      - name: Check out to get veracode CLI
-        uses: actions/checkout@v6
-        with:
-          path: 'veracode-helper'
-          lfs: true
-          fetch-depth: 0
-          sparse-checkout-cone-mode: false
-          sparse-checkout: |
-            helper/cli/*
+    - name: Check out to get veracode CLI
+      uses: actions/checkout@v6
+      with:
+        path: 'veracode-helper'
+        fetch-depth: 0
+        sparse-checkout-cone-mode: false
+        sparse-checkout: |
+          helper/cli/*
 
-      - name: Set up CLI (Linux/macOS)
-        id: cli-setup-unix
-        if: runner.os != 'Windows'
-        shell: bash
-        run: |
-          cd veracode-helper/helper/cli
-          cliFile=$(ls -1 *.tar.gz 2>/dev/null | head -n 1)
-          if [[ -z "$cliFile" ]]; then
-            echo "Error: No .tar.gz file found in helper/cli directory"
-            ls -la
-            exit 1
-          fi
-          echo "Found CLI file: $cliFile"
-          file "$cliFile"
-          tar -zxvf "$cliFile"
-          cliPath=$(find . -type f -name "veracode" -print -quit)
-          if [[ -z "$cliPath" ]]; then
-            echo "Error: veracode was not found in the extracted archive"
-            exit 1
-          fi
-          cliPath=$(dirname "$cliPath")
-          cd "$cliPath"
-          current_path=$(pwd)
-          echo "cli-path=$current_path" >> $GITHUB_OUTPUT
+    - name: Set up CLI (Linux/macOS)
+      id: cli-setup-unix
+      if: runner.os != 'Windows'
+      shell: bash
+      run: |
+        cd veracode-helper/helper/cli
+        cliFile=$(ls -1 *.tar.gz | head -n 1)
+        cliFileName=$(echo "$cliFile" | cut -c 1-$((${#cliFile}-7)))
+        tar -zxvf $cliFile
+        cd $cliFileName
+        current_path=$(pwd)
+        echo "cli-path=$current_path" >> $GITHUB_OUTPUT
 
-      - name: Set up CLI (Windows)
-        id: cli-setup-windows
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          cd veracode-helper/helper/cli
-          $zipFile = Get-ChildItem -Filter "veracode-cli_*.zip" | Select-Object -First 1 -ExpandProperty FullName
-          Expand-Archive -Path $zipFile -DestinationPath . -Force
-          $cliExe = Get-ChildItem -Filter "veracode.exe" -Recurse | Select-Object -First 1
-          $cliPath = $cliExe.DirectoryName
-          echo "cli-path=$cliPath" >> $env:GITHUB_OUTPUT
+    - name: Set up CLI (Windows)
+      id: cli-setup-windows
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        cd veracode-helper/helper/cli
+        $zipFile = Get-ChildItem -Filter "veracode-cli_*.zip" | Select-Object -First 1 -ExpandProperty FullName
+        Expand-Archive -Path $zipFile -DestinationPath . -Force
+        $cliExe = Get-ChildItem -Filter "veracode.exe" -Recurse | Select-Object -First 1
+        $cliPath = $cliExe.DirectoryName
+        echo "cli-path=$cliPath" >> $env:GITHUB_OUTPUT
 
-      - name: Configure git for LF line endings (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          git config --global core.eol lf
-          git config --global core.autocrlf false
+    - name: Configure git for LF line endings (Windows)
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        git config --global core.eol lf
+        git config --global core.autocrlf false
 
-      - uses: actions/checkout@v6
-        with:
-          repository: ${{ github.event.client_payload.repository.full_name }}
-          ref: ${{ github.event.client_payload.repository.branch }}
-          token: ${{ github.event.client_payload.token }}
-          path: 'source-code'
+    - uses: actions/checkout@v6
+      with:
+        repository: ${{ github.event.client_payload.repository.full_name }}
+        ref: ${{ github.event.client_payload.repository.branch }}
+        token: ${{ github.event.client_payload.token }}
+        path: 'source-code'
 
-      - id: run-fix-sca
-        uses: veracode/veracode-fix-for-sca@v0.1.9
-        env:
-          VERACODE_API_KEY_ID: '${{ secrets.VERACODE_API_ID }}'
-          VERACODE_API_KEY_SECRET: '${{ secrets.VERACODE_API_KEY }}'
-          CLI_PATH: ${{ runner.os == 'Windows' && steps.cli-setup-windows.outputs.cli-path || steps.cli-setup-unix.outputs.cli-path }}
-        with:
-          github-token: ${{ github.event.client_payload.token }}
-          pr-number: ${{ github.event.client_payload.issue_number }} 
-          sca-scan-run-id: ${{ github.event.client_payload.workflow_run_id }} 
-          sca-scan-artifact-id: ${{ github.event.client_payload.artifact_id }} 
-          repository: ${{ github.event.client_payload.repository.full_name }}
-          branch: ${{ github.event.client_payload.repository.branch }} 
-          fix-sca-params: ${{ github.event.client_payload.fix_sca_params }} 
-          github-api-url: ${{ github.api_url }} 
+    - id: run-fix-sca
+      uses: veracode/veracode-fix-for-sca@v0.1.9
+      env:
+        VERACODE_API_KEY_ID: '${{ secrets.VERACODE_API_ID }}'
+        VERACODE_API_KEY_SECRET: '${{ secrets.VERACODE_API_KEY }}'
+        CLI_PATH: ${{ runner.os == 'Windows' && steps.cli-setup-windows.outputs.cli-path || steps.cli-setup-unix.outputs.cli-path }}
+      with:
+        github-token: ${{ github.event.client_payload.token }}
+        pr-number: ${{ github.event.client_payload.issue_number }} 
+        sca-scan-run-id: ${{ github.event.client_payload.workflow_run_id }} 
+        sca-scan-artifact-id: ${{ github.event.client_payload.artifact_id }} 
+        repository: ${{ github.event.client_payload.repository.full_name }}
+        branch: ${{ github.event.client_payload.repository.branch }} 
+        fix-sca-params: ${{ github.event.client_payload.fix_sca_params }} 
+        github-api-url: ${{ github.api_url }} 

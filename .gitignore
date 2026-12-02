@@ -1,3 +1,2 @@
 .DS_Store
 .idea
-.github/actions/veracode-fix-for-sast/node_modules/*

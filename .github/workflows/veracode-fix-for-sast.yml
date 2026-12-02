@@ -30,12 +30,6 @@ jobs:
     needs: create_metadata
     runs-on: ${{ fromJSON(github.event.client_payload.user_config.default_runs_on) }}
     steps:
-      - name: Install git-lfs
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y git-lfs
-          git lfs install
-
       # The fix_id-enriched results.json is stored by veracode-github-app as a git blob in
       # this repo and passed as `results-blob-sha` below. The veracode-fix-for-sca action
       # fetches that blob and writes veracode_artifact_directory/results.json itself, so no
@@ -46,7 +40,6 @@ jobs:
         uses: actions/checkout@v6
         with:
           path: 'veracode-helper'
-          lfs: true
           fetch-depth: 0
           sparse-checkout-cone-mode: false
           sparse-checkout: |
@@ -58,22 +51,10 @@ jobs:
         shell: bash
         run: |
           cd veracode-helper/helper/cli
-          cliFile=$(ls -1 *.tar.gz 2>/dev/null | head -n 1)
-          if [[ -z "$cliFile" ]]; then
-            echo "Error: No .tar.gz file found in helper/cli directory"
-            ls -la
-            exit 1
-          fi
-          echo "Found CLI file: $cliFile"
-          file "$cliFile"
-          tar -zxvf "$cliFile"
-          cliPath=$(find . -type f -name "veracode" -print -quit)
-          if [[ -z "$cliPath" ]]; then
-            echo "Error: veracode was not found in the extracted archive"
-            exit 1
-          fi
-          cliPath=$(dirname "$cliPath")
-          cd "$cliPath"
+          cliFile=$(ls -1 *.tar.gz | head -n 1)
+          cliFileName=$(echo "$cliFile" | cut -c 1-$((${#cliFile}-7)))
+          tar -zxvf $cliFile
+          cd $cliFileName
           current_path=$(pwd)
           echo "cli-path=$current_path" >> $GITHUB_OUTPUT
 
@@ -87,7 +68,7 @@ jobs:
           Expand-Archive -Path $zipFile -DestinationPath . -Force
           $cliExe = Get-ChildItem -Filter "veracode.exe" -Recurse | Select-Object -First 1
           $cliPath = $cliExe.DirectoryName
-          echo "cli-path=$cliPath" >> $env:GITHUB_OUTPUT
+          echo "cli-path=$cliPath" >> $env:GITHUB_OUTPUT  
 
       - name: Configure git for LF line endings (Windows)
         if: runner.os == 'Windows'
@@ -106,10 +87,9 @@ jobs:
       - id: run-fix-sast
         uses: veracode-qa-prod-backend/veracode-fix-for-sca@feature/sast-workflow
         env:
-          VERACODE_API_KEY_ID: '${{ secrets.VERACODE_API_ID_QA }}'
-          VERACODE_API_KEY_SECRET: '${{ secrets.VERACODE_API_KEY_QA }}'
+          VERACODE_API_KEY_ID: '${{ secrets.VERACODE_API_ID }}'
+          VERACODE_API_KEY_SECRET: '${{ secrets.VERACODE_API_KEY }}'
           CLI_PATH: ${{ runner.os == 'Windows' && steps.cli-setup-windows.outputs.cli-path || steps.cli-setup-unix.outputs.cli-path }}
-          FIX_SAST_BACKEND_URL: 'api-agora-stage-107.stage.veracode.io'
         with:
           github-token: ${{ github.event.client_payload.token }}
           pr-number: ${{ github.event.client_payload.issue_number }}

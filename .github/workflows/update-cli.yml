@@ -1,7 +1,7 @@
 name: Update the Veracode CLI
 on:
-  # schedule:
-  #     - cron: '0 2 * * *'
+  schedule:
+      - cron: '0 2 * * *'
   workflow_dispatch:
 jobs:
   update-veracode-cli:
@@ -10,14 +10,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Install git-lfs
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y git-lfs
-          git lfs install
       - uses: actions/checkout@v6
-        with:
-          lfs: true
       - name: Update Veracode CLI to latest version
         run: |
           cd helper/cli

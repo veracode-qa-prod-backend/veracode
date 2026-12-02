@@ -17,7 +17,7 @@ veracode_static_scan:
   # If the analysis_on_platform is set to true,
   # Veracode will save your last scan result, on the default branch, as an application profile with the same name as your scanned repository on the Veracode platform. 
   # If the analysis_on_platform is set to false, scan results will not be saved to the Veracode platform.
-  analysis_on_platform: true
+  analysis_on_platform: false
   # If break_build_policy_findings is set to true, the build will break when findings violate the policy.
   break_build_policy_findings: true
   # If break_build_invalid_policy is set to true, the build will break when the policy name is invalid.
@@ -34,12 +34,9 @@ veracode_static_scan:
   # If the trigger is set to true, a scan is triggered when you create an issue containing the commands value or add a comment containing the commands value to an issue.
   # Syntax to be used - COMMANDS_VALUE [branch: BRANCH_NAME]
   issues:
-    trigger: true
+    trigger: false
     commands:
       - "Veracode Static Scan"
-  fix_for_sast:
-    pull_request:
-      trigger: true
 
 veracode_sca_scan:
   push:
@@ -57,11 +54,6 @@ veracode_sca_scan:
       - synchronize
     target_branch:
       - default_branch
-  fix_for_sca:
-  # Fix for SCA configuration
-    pull_request:
-    # Setting trigger to true will enable Fix for SCA on pull requests. Fix for SCA requires SCA scans to be executed on these pull requests.
-      trigger: true
   # If the break_build_on_error is set to true, the build will break if the scan failed to complete or with an error, no libraries were found, 
   # or no build system was found and the error_message will be displayed.
   break_build_on_error: true
@@ -102,12 +94,3 @@ veracode_iac_secrets_scan:
     trigger: false
     commands:
       - "Veracode IAC Scan"
-
-# Docker image used for the packaging/build container (needs root for apt-get).
-actions:
-  veracode_static_scan:
-    build:
-      packager_image: veracode/scm-packaging:5.0.0
-  veracode_sca_scan:
-    build:
-      packager_image: veracode/scm-packaging:5.0.0
