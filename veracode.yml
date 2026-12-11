@@ -37,6 +37,9 @@ veracode_static_scan:
     trigger: false
     commands:
       - "Veracode Static Scan"
+  fix_for_sast:
+    pull_request:
+      trigger: true
 
 veracode_sca_scan:
   push:
